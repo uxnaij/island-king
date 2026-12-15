@@ -1,0 +1,908 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}[hidden]{display:none!important}img{max-width:100%}</style><title>荒島上的國王</title>
+<meta name="claude:search" content="依照課文《荒島上的國王》（魯賓遜漂流記改寫）設計的課堂闖關遊戲。扮演魯賓遜，在像素風格的地圖上走動、收集材料、做出選擇，維持健康與心情，並用航海日誌整理劇情。類似掌機時代的 2D 角色扮演遊戲。">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700&family=Noto+Serif+TC:wght@500;700&display=swap">
+<style>
+/* 版面：iPad 橫放時地圖在左、任務與對話在右；直放時上下堆疊。整體刻意只做一種深海藍的遊戲外觀。 */
+:root{
+  --bg:#10293a; --bg2:#1a4057; --panel:#f6f4ea; --ink:#15293a; --line:#2d4f6b; --hi:#c3d4e3;
+  --sun:#e8a23a; --good:#3a9a62; --bad:#c0463a; --paper:#f1ecd9; --rule:#aebfce; --blue:#25508a;
+  --font:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  --serif:"Noto Serif TC","Songti TC","PMingLiU",serif;
+}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.65 var(--font);
+  padding-block:10px 18px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.app{max-width:1180px;margin:0 auto}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px;color:#e6f0f7;margin-bottom:8px}
+.brand{min-width:0}
+h1{margin:0;font:700 21px/1.2 var(--font);letter-spacing:.08em}
+.sub{margin:0;font-size:13px;color:#9fbad0;letter-spacing:.06em}
+.hud{display:flex;flex-wrap:wrap;gap:6px 20px;flex:1 1 230px;min-width:0}
+.stat{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;white-space:nowrap}
+.stat b{min-width:2.2em;font-variant-numeric:tabular-nums}
+.bar{display:flex;gap:2px}
+.bar i{width:10px;height:15px;background:#25455c;border-radius:2px}
+.hp i.on{background:var(--good)} .hp.low i.on{background:var(--bad)}
+.mp i.on{background:var(--sun)} .mp.low i.on{background:#7a8aa0}
+.stat.pulse{animation:pulse .6s}
+@keyframes pulse{40%{transform:scale(1.12)}}
+.jbtn{position:relative;display:flex;align-items:center;gap:8px;min-height:46px;padding:6px 16px;font:700 16px var(--font);
+  color:var(--ink);background:var(--panel);border:3px solid var(--line);border-bottom-width:5px;border-radius:12px;cursor:pointer;touch-action:manipulation}
+.jbtn svg{width:20px;height:20px}
+.jbtn #jdot{position:absolute;right:-5px;top:-6px;width:14px;height:14px;border-radius:50%;background:var(--bad);border:2px solid #fff}
+.track{height:6px;background:#25455c;border-radius:3px;margin-bottom:12px;overflow:hidden}
+.track i{display:block;height:100%;width:0;background:var(--sun);transition:width .5s}
+.main{display:grid;grid-template-columns:1fr;gap:14px;align-items:start}
+@media (min-width:860px){.main{grid-template-columns:minmax(0,1.75fr) minmax(300px,1fr)}}
+.stage{position:relative}
+canvas{display:block;width:100%;height:auto;aspect-ratio:11/8;image-rendering:pixelated;background:#0b2236;
+  border:4px solid var(--line);border-radius:8px;touch-action:manipulation}
+.toast{position:absolute;left:10px;top:10px;max-width:70%;padding:5px 12px;background:rgba(246,244,234,.96);border:3px solid var(--line);border-radius:8px;
+  font-weight:700;font-size:15px;opacity:0;transform:translateY(-4px);transition:opacity .2s,transform .2s;pointer-events:none}
+.toast.show{opacity:1;transform:none}
+.cap{position:absolute;left:10px;right:10px;bottom:10px;padding:8px 14px;background:rgba(246,244,234,.95);border:3px solid var(--line);border-radius:8px;font-size:16px;font-weight:700}
+.skip{position:absolute;right:10px;top:10px;min-height:40px;padding:4px 14px;font:700 15px var(--font);color:var(--ink);background:var(--panel);border:3px solid var(--line);border-radius:10px;cursor:pointer}
+.card{background:var(--panel);color:var(--ink);border:3px solid var(--line);border-radius:10px;box-shadow:inset 0 0 0 2px var(--hi);padding:12px 16px;margin-bottom:12px}
+.card h2{margin:0;font:700 19px/1.35 var(--font)}
+.card .where{margin:0 0 4px;font-size:13px;color:#51708a;letter-spacing:.06em}
+.card p{margin:4px 0}
+.goal{font-weight:700;color:var(--blue)}
+.dlg{min-height:138px}
+.line,.prompt,.think{font-size:18px}
+.think{font-weight:700;color:var(--blue)}
+.opt,.next,.row{display:block;width:100%;margin:8px 0 0;padding:10px 14px;min-height:52px;text-align:left;font:700 17px/1.45 var(--font);color:var(--ink);
+  background:#fff;border:3px solid var(--sun);border-radius:10px;cursor:pointer;touch-action:manipulation}
+.opt:disabled{opacity:.45;border-color:#b9c2cb;cursor:default}
+.next{text-align:center;background:var(--sun);border-color:#b97a1c}
+.row{text-align:center;font-size:30px;min-height:76px;background:var(--sun);border-color:#b97a1c}
+.row:active,.next:active,.opt:active{transform:translateY(2px)}
+.msg{margin:8px 0 0;font-weight:700;color:var(--bad)}
+.pbar{height:18px;margin:10px 0 0;background:#d6dee6;border:3px solid var(--line);border-radius:9px;overflow:hidden}
+.pbar i{display:block;height:100%;width:12%;background:var(--good)}
+.pad{display:grid;grid-template-columns:repeat(3,70px);grid-template-rows:60px 60px;gap:6px;justify-content:center;margin-top:4px}
+.pad button{font-size:22px;color:var(--ink);background:var(--panel);border:3px solid var(--line);border-bottom-width:6px;border-radius:12px;cursor:pointer;touch-action:none}
+.pad button:active{transform:translateY(2px)}
+#bu{grid-column:2;grid-row:1}#bl{grid-column:1;grid-row:2}#bd{grid-column:2;grid-row:2}#br{grid-column:3;grid-row:2}
+button:focus-visible{outline:4px solid #fff;outline-offset:2px;box-shadow:0 0 0 7px var(--blue)}
+.modal{position:fixed;inset:0;z-index:30;background:rgba(5,16,26,.8);display:grid;place-items:center;
+  padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.sheet{width:min(680px,100%);max-height:100%;overflow:auto;background:var(--panel);border:4px solid var(--line);border-radius:12px;padding:20px 22px;-webkit-overflow-scrolling:touch;-webkit-user-select:text;user-select:text}
+.sheet h2{margin:0 0 6px;font:700 25px/1.3 var(--font)}
+.sheet h3{margin:18px 0 4px;font:700 18px var(--font)}
+.sheet p{margin:6px 0}
+.sheet ul{margin:6px 0 10px;padding-left:1.3em}
+.log{background:var(--paper);border:1px solid var(--rule);padding:4px 18px;margin:12px 0;font-family:var(--serif)}
+.entry{padding:12px 0;border-bottom:1px dashed var(--rule)}
+.entry:last-child{border-bottom:0}
+.entry .tag{font:700 13px var(--font);color:var(--blue);letter-spacing:.08em}
+.entry p{margin:3px 0;line-height:1.75}
+.entry .meta{font:500 14px var(--font);color:#55697c}
+.entry .mood{font:700 15px var(--font);color:#8a3a2f}
+.empty{color:#667a8c;font-family:var(--font)}
+.sheet .next{margin-top:14px}
+.tcard{position:absolute;inset:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#f6f4ea;text-align:center;pointer-events:none;opacity:0;padding:0 16px}
+.tcard b{font:700 clamp(30px,6.5vw,56px)/1.2 var(--font);letter-spacing:.14em}
+.tcard span{font:500 clamp(14px,2.3vw,19px)/1.6 var(--font);color:#c4d6e4}
+.tcard.go{animation:tc 2.6s ease both}
+@keyframes tc{0%{opacity:0}22%{opacity:1}78%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.tcard.go{animation:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.toast,.track i{transition:none}.stat.pulse{animation:none}}
+</style>
+
+<div class="app">
+  <header>
+    <div class="brand"><h1>荒島上的國王</h1><p class="sub" id="part">魯賓遜的求生闖關</p></div>
+    <div class="hud" aria-label="魯賓遜的狀態">
+      <div class="stat" id="hs"><span>健康</span><div class="bar hp" id="hb"></div><b id="hv"></b></div>
+      <div class="stat" id="ms"><span>心情</span><div class="bar mp" id="mb"></div><b id="mv"></b></div>
+    </div>
+    <button class="jbtn" id="jbtn" type="button">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h6.5a2 2 0 0 1 .5.1V17a3 3 0 0 0-1-.1H3zM17 3h-6.5a2 2 0 0 0-.5.1V17a3 3 0 0 1 1-.1H17z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      <span>航海日誌</span><i id="jdot" hidden></i>
+    </button>
+  </header>
+  <div class="track" aria-hidden="true"><i id="pg"></i></div>
+  <div class="main">
+    <div class="stage">
+      <canvas id="cv" width="352" height="256" role="img" aria-label="遊戲地圖"></canvas>
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+      <div id="tc" class="tcard" hidden></div>
+      <div id="cap" class="cap" hidden></div>
+      <button id="skip" class="skip" type="button" hidden>跳過 ▸</button>
+    </div>
+    <aside class="side">
+      <section class="card" id="mission">
+        <p class="where" id="qp"></p>
+        <h2 id="qt">準備出發</h2>
+        <p id="qm">按下「開始冒險」，就可以出發了。</p>
+        <p class="goal" id="qg"></p>
+      </section>
+      <section class="card dlg" id="dlg" aria-live="polite"></section>
+      <div class="pad" id="pad">
+        <button id="bu" type="button" aria-label="往上走">▲</button>
+        <button id="bl" type="button" aria-label="往左走">◀</button>
+        <button id="bd" type="button" aria-label="往下走">▼</button>
+        <button id="br" type="button" aria-label="往右走">▶</button>
+      </div>
+    </aside>
+  </div>
+</div>
+<div id="modal" class="modal" hidden><div id="sheet" class="sheet" role="dialog" aria-modal="true"></div></div>
+
+<script>
+/* ============================================================
+   圖片檔名清單（想換成自己用 Piskel 畫的 32×32 PNG 圖片時看這裡）
+   把圖放進 images 資料夾，檔名照下面寫（不用改程式，同名就會自動換上）：
+   人物：hero-down hero-up hero-left hero-right
+   地面：grass sand sea sea2 cobble plank
+   山：rock（山的岩壁）rocktop（山上緣）trail（山路）cave cavefence caverubble peak（山頂旗子）
+   物件：tree stump clay claygone wheat wheatgone
+   營地：site house fire fire2 canoe landing pillar reef wreck foot
+   港口與船：bld barrel crate parents ship rail cabin door mast
+   動物與人物：cat cat2 dog parrot captain sailor sailor2
+   ============================================================ */
+
+/*DATA*/
+const MAPS={
+  york:{name:'英國・約克夏港口',rows:[
+    "ygggggbbbggggy~~",
+    "gyggggbbbggggg~~",
+    "gggrrrrNrrrrgg~~",
+    "gggrgggggggrgg~~",
+    "gygrgggoggyrgg~~",
+    "ggrrrrrrrrrrrkkS",
+    "ggggggggggggg~~~",
+    "gyggggoggggyg~~~",
+    "ggggggggggggg~~~",
+    "ggyggggggggggg~~"]},
+  deck:{name:'海上・大船',rows:[
+    "~~~~~~~~~~~~",
+    "~llllllllll~",
+    "~lqqqkkkkkl~",
+    "~lqdqkkmkAl~",
+    "~lkkkkkkkkl~",
+    "~lkkkkkkXkl~",
+    "~lkkkuZkkkl~",
+    "~llllllllll~",
+    "~~~~~~~~~~~~"]},
+  island:{name:'荒島',rows:[
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~....P....~~~~~~~~~",
+    "~~~~~~~~.ggMtMgg.~.~~~~~~~",
+    "~~~~~~..ggMMtMMgg.g..~~~~~",
+    "~~~~..gggMCMtMMMgggg.~~~~~",
+    "~~~~.gggTgggggggTgggg..~~~",
+    "~~~.gggTgggggggTggTTgg.~~~",
+    "~~~.ggggTggggggggggTTgg.~~",
+    "~~~.TgccggggggggggTgggggB~",
+    "~sRggcccgggggHggggggggTe~~",
+    "~.gggTgggggggggFgggggTgge~",
+    "~~.gggTgggggggggggggTgg.~~",
+    "~~.ggggTgggggggggwwwggg.~~",
+    "~~..ggggggTggggggwwwggg.~~",
+    "~~.~DgggggggggTgTTgggg.~~~",
+    "~~~..ggggTgTgggggggg..~~~~",
+    "~~~~~...ggggggggggg.~.~~~~",
+    "~~~~~~~~.g..ggg..g...~~~~~",
+    "~~~~~~~~~.~~...~~.~~~~~~~~",
+    "~~~~~~~~~~~~.~~.~~~~~~~~~~"]}
+};
+
+/* 劇情流程：每一項依序進行。type:'collect' 代表要先收集材料；right 是課文的做法，wrong 是其他選擇 */
+const FLOW=[
+{k:'quest',id:'home',part:1,map:'york',pos:[3,8],goal:'N',goalName:'爸爸媽媽',para:'第一段',
+ title:'離開故鄉的決定',mission:'走到爸爸媽媽身邊（碰一下他們），聽聽他們怎麼說。',
+ lines:['媽媽：「海上很危險，你連船都沒搭過，留在家鄉吧。」','爸爸：「我們不同意你出海！」','魯賓遜：「我從小就喜歡冒險，我已經決定了。」'],
+ think:'想一想：魯賓遜為什麼不聽爸媽的勸，堅持要出海？和旁邊的同學說說看，沒有標準答案。',
+ dm:5,
+ journal:{when:'十九歲那年',place:'英國・約克夏港口',what:'我從小就愛冒險，卻從來沒有航海的經驗。爸媽反對我出海，我還是決定離開故鄉。',mood:'嚮往冒險、很堅持'}},
+{k:'quest',id:'ship',part:1,goal:'S',goalName:'港口的大船',para:'第一段',
+ title:'登上大船',mission:'沿著碼頭走到船邊（碰一下大船）。',
+ lines:['魯賓遜登上了大船。','船緩緩開出港口，駛向大海……']},
+{k:'scene',name:'depart',to:{map:'deck',pos:[6,5]}},
+{k:'quest',id:'crew',part:1,type:'chat',para:'第一段',
+ title:'認識船上的人',mission:'甲板上有船長和水手。碰一下他們，和每個人聊聊天。',
+ npcs:{
+  A:{lines:['船長：「小夥子，第一次出海嗎？」','魯賓遜：「是的，我今年十九歲，從來沒有航海過。」','船長：「海上的風浪可不會客氣，抓緊欄杆。」']},
+  X:{lines:['水手：「你的臉色好差，是不是暈船了？」','魯賓遜：「嗯……我已經吐了好幾次。」','水手：「剛上船都這樣。有人躲在船艙裡，有人跑到甲板上吹風，你自己決定吧。」']},
+  Z:{lines:['水手：「你這麼年輕，為什麼要離開家？」','魯賓遜：「我從小就喜歡冒險。爸媽雖然反對，我還是出來了。」','水手：「哈哈，有膽量！希望你的運氣和膽量一樣好。」']}}},
+{k:'quest',id:'deck',part:1,goal:'d',goalName:'船艙門口',para:'第一段',
+ title:'暈船的魯賓遜',mission:'船在搖晃，你吐了又吐。先走到船艙門口。',
+ prompt:'船才剛開出港口，風浪就變強了。你暈船吐了又吐，很氣自己的任性。你要怎麼辦？',
+ right:{label:'走出船艙，看看海上的風景',result:'黃昏時，風浪平靜了。火紅的夕陽、閃著金光的波浪，讓你忘了不舒服，也更堅定了航海夢。',dh:5,dm:15},
+ wrong:[{label:'一直躲在船艙裡後悔',result:'你越想越氣自己，身體也沒有好轉。',dh:-5,dm:-10}],
+ journal:{when:'出港那天',place:'海上・大船',what:'船才剛出港，就起了風浪，我暈船吐了又吐，氣自己太任性。黃昏時風浪平靜了，我走出船艙，被火紅的夕陽、金光閃閃的波浪和彩雲迷住，不舒服全忘了，更堅定了航海夢。',mood:'氣惱 → 堅定'},
+ after:{scene:'sunset'}},
+{k:'time',text:'多年後……',sub:['魯賓遜在海上航行了很多年。','這一次，他要前往非洲。']},
+{k:'scene',name:'voyage'},
+{k:'scene',name:'storm',to:{map:'island',pos:[7,17]},fade:'#ffffff',
+ journal:{when:'多年後',place:'前往非洲的海上',what:'歷經多年航行，我在前往非洲的途中遇上暴風雨。巨浪把船捲起又拋進海裡，我用僅存的力氣游向陸地。醒來時，我被沖上了岸，同伴卻都不在了。',mood:'驚慌、哀傷'},
+ say:['（刺眼的陽光把你照醒了……）','你被沖上了一座陌生的海灘。同伴都在這場風暴中喪生了。']},
+{k:'quest',id:'landing',part:1,goal:'D',goalName:'登陸的海灘（有木板散落的地方）',para:'第二段',
+ title:'活下來了',mission:'走到你登陸的海灘，也就是木板散落的地方。',
+ prompt:'能夠活下來真幸運，可是同伴都不在了，你的心情又哀傷又感恩。你想為這一天留下什麼？',
+ right:{label:'立一根柱子，用刀刻下上岸的日子',result:'你刻下：「魯賓遜於一六五九年在此上岸。」',dh:0,dm:10},
+ wrong:[{label:'坐在沙灘上發呆，什麼也不做',result:'時間一點一點過去，你越來越難過。',dh:-10,dm:-15}],
+ flag:{pillar:1},
+ journal:{when:'一六五九年',place:'荒島・登陸的海灘',what:'我在沙灘上立了一根柱子，用刀刻下「魯賓遜於一六五九年在此上岸」。能活下來很幸運，我的心裡又哀傷又感恩。',mood:'哀傷又感恩'}},
+{k:'pause',title:'前半結束：船難上岸',text:'魯賓遜活下來了！現在請打開航海日誌，和同學一起想想：他為什麼出海？途中發生了什麼事？他的心情是怎麼變化的？'},
+{k:'quest',id:'reef',part:2,goal:'R',goalName:'退潮的礁岩',para:'第三段',
+ title:'搶救物資',mission:'退潮了！走到海邊的礁岩，擱淺的船就在那裡。',
+ prompt:'你渾身是傷，不知道島上有沒有野獸或其他人。擱淺的船還卡在礁岩上，現在正好退潮。你要怎麼做？',
+ right:{label:'趁退潮游到船上，拆木板做木筏，把物資運回岸邊',result:'你帶回了存糧、衣物、獵槍和斧頭！',dh:10,dm:10},
+ wrong:[{label:'先睡幾天，等傷好了再說',result:'漲潮後，船被海浪拍壞了，很多東西都沉了。',dh:-15,dm:-5},
+        {label:'空手走進森林去找人',result:'沒有工具也沒有食物，非常危險。',dh:-15,dm:-10}],
+ journal:{when:'上岸之後',place:'荒島・礁岩',what:'我環顧四周，不知道島上有沒有人，也不知道有沒有野獸。雖然渾身是傷，我沒時間喪氣，趁退潮游到擱淺的船上，拆下木板做成木筏，把存糧、衣物、獵槍和斧頭一趟一趟運回岸上。',mood:'不安，但不喪氣'}},
+{k:'quest',id:'peak',part:2,goal:'P',goalName:'最高的山頂',para:'第四段',
+ title:'尋找住所',mission:'有了物資，就要找地方住。先爬到最高的山頂看看。',
+ lines:['你爬上附近最高的山頂，往四面望去。','到處都是海……原來這是一座孤島。'],
+ dm:-5,
+ journal:{when:'',place:'荒島・山頂',what:'我爬上附近最高的山頂，才發現這是一座孤島。',mood:'驚訝、有點不安'}},
+{k:'quest',id:'cave',part:2,type:'collect',item:'T',itemName:'木頭',need:3,goal:'C',goalName:'靠海的山洞',para:'第四段',
+ title:'山洞和圍牆',mission:'先砍 3 根木頭（碰一下樹），再走到山壁旁的山洞。',
+ prompt:'島上沒有房子。山壁旁邊有個山洞，你要在哪裡安家？',
+ right:{label:'住進靠海的山洞，用木頭做圍牆',result:'你花了將近一年的時間砍樹、搭圍牆，終於有了安身的地方。',dh:10,dm:5},
+ wrong:[{label:'直接睡在沙灘上',result:'風吹雨打，還可能遇到野獸，睡得很不安穩。',dh:-15,dm:-10}],
+ flag:{cave:1},
+ journal:{when:'將近一年後',place:'荒島・山洞',what:'我花了將近一年的時間砍樹、搭圍牆，住進靠海的山洞。',mood:'終於安心'},
+ after:{time:{text:'將近一年後……',sub:['魯賓遜砍樹、搭圍牆，','終於住進了山洞。']},scene:'quake',dh:-15,dm:-10,flag:{quake:1},
+  journal:{when:'有一天',place:'荒島・山洞',what:'突然發生地震！我從沒經歷過地震，洞頂倒塌，我被落石打得傷痕累累，幾乎嚇昏，只好忍著痛爬出山洞。我坐在地上嘆氣：「原來洞穴並不安全，到平地上蓋一間木屋吧！」',mood:'驚嚇、無奈'},
+  lines:['洞頂倒塌了！你被落石打傷，幾乎嚇昏，忍著痛爬出山洞。','你坐在地上，嘆了口氣說：「原來洞穴並不安全，到平地上再蓋一間木屋吧！」']}},
+{k:'quest',id:'house',part:2,type:'collect',item:'T',itemName:'木頭',need:3,goal:'H',goalName:'平地上的空地（有木樁的地方）',para:'第四段',
+ title:'重新蓋房子',mission:'再砍 3 根木頭，拿到平地上有木樁的空地蓋房子。',
+ prompt:'山洞不安全了。你要住在哪裡？',
+ right:{label:'到平地上蓋一間木屋',result:'木屋蓋好了！這一次安全多了。',dh:10,dm:15},
+ wrong:[{label:'回山洞繼續住',result:'洞穴並不安全，石頭又掉了下來。',dh:-20,dm:-10},
+        {label:'不蓋了，隨便找個地方睡',result:'沒有穩固的住所，身體和心情都撐不住。',dh:-10,dm:-15}],
+ after:{scene:'build'},
+ journal:{when:'',place:'荒島・平地',what:'我決定在平地上親手蓋一間木屋。',mood:'重新振作'}},
+{k:'time',text:'兩年後……',sub:['貓、狗和鸚哥陪著魯賓遜，','孤單的感覺減輕了。'],flag:{pets:1}},
+{k:'quest',id:'pot',part:2,type:'collect',item:'c',itemName:'泥土',need:3,goal:'F',goalName:'營火',para:'第五段',
+ title:'做瓶罐',mission:'挖 3 堆泥土（碰一下褐色的泥土堆），再拿到營火邊。',
+ prompt:'兩年過去了，貓、狗和鸚哥陪著你。可是東西沒有地方裝，要怎麼做出容器呢？',
+ right:{label:'把泥土捏成瓶罐，再用火燒硬',result:'瓶瓶罐罐做好了，終於能裝東西了！',dh:5,dm:10},
+ wrong:[{label:'把泥土曬乾就拿來裝水',result:'泥土一碰到水就軟掉了，一定要用火燒。',dh:-5,dm:-5}],
+ journal:{when:'在島上生活兩年',place:'荒島・木屋旁',what:'兩隻貓、一隻狗，還有一隻會學我說話的鸚哥陪著我，孤單的感覺減輕了。我從沒做過木工，也沒打過獵、種過田，現在全都學會了。我還把泥土捏成瓶瓶罐罐，用火燒成可以裝東西的容器。',mood:'孤單的感覺減輕了'}},
+{k:'quest',id:'bread',part:2,type:'collect',item:'w',itemName:'麥子',need:3,goal:'F',goalName:'營火',para:'第五段',
+ title:'烤麵包',mission:'收割 3 把麥子（碰一下金黃色的麥田），再拿到營火邊。',
+ prompt:'麥子收成了，可是沒有磨粉機，也沒有烤箱。要怎麼吃到麵包呢？',
+ right:{label:'把木頭挖成木臼磨麥子，用石塊堆成烤爐',result:'香噴噴的麵包出爐了，快樂得無法形容！',dh:15,dm:15},
+ wrong:[{label:'直接吞下生麥子',result:'肚子很不舒服。',dh:-15,dm:-5}],
+ journal:{when:'',place:'荒島・營火旁',what:'我把木頭挖成木臼來磨麥子，又用石塊堆成簡陋的烤爐，竟然烤出香噴噴的麵包！我越來越樂觀，接受命運的安排，也能在自給自足的生活中自得其樂。',mood:'快樂、樂觀'}},
+{k:'time',text:'十年後……',sub:['魯賓遜在島上安穩地度過了十年。','他的心裡，有個想探險的念頭。']},
+{k:'quest',id:'canoe',part:2,type:'collect',item:'T',itemName:'木頭',need:3,goal:'B',goalName:'東邊的海灘',para:'第六段',
+ title:'想去探險',mission:'再砍 3 根木頭，然後走到東邊的海灘。',
+ prompt:'安穩過了十年，你心裡冒出一個想探險的念頭。你要怎麼做？',
+ right:{label:'想辦法做一艘獨木舟，出發環島',result:'你試了許多方法，終於做出一艘獨木舟！',dh:-5,dm:15},
+ wrong:[{label:'直接游泳環島',result:'才游了一小段，體力就快用光了，只好游回來。',dh:-25,dm:-10}],
+ journal:{when:'安穩度過十年後',place:'荒島・東邊的海灘',what:'一顆想探險的心躍躍欲試。我試了許多方法，做出一艘獨木舟，打算環島航行。',mood:'躍躍欲試'}},
+{k:'mini',name:'current',part:2,
+ lines:['航行到島的東邊時，獨木舟被礁石擋住了。','你繞過礁石的時候，一股急流把船沖向大海！','魯賓遜大喊：「難道這就是我生命的終點？不！我得努力救自己！」'],
+ instr:'連續點「划！」，在體力用完以前，把船划回岸邊！',
+ win:['你終於回到岸上了。','那生死一瞬間的畫面，想起來還是讓人驚恐萬分。'],dh:-10,dm:-10,
+ journal:{when:'環島那天',place:'島的東邊・海上',what:'獨木舟繞過礁石時，急流把我沖向大海。我大喊：「我得努力救自己！」體力快用盡了，我仍奮力往岸邊划。回到岸上之後，那生死一瞬間的畫面，想起來還是很害怕。',mood:'驚恐萬分'}},
+{k:'quest',id:'king',part:2,goal:'P',goalName:'最高的山頂',para:'第七段',
+ title:'島上的國王',mission:'爬到山頂，看看你一路打造的一切。',
+ prompt:'回想這些日子，你為了求生打造了好多東西。你站在山頂，看著整座島。你有什麼感受？',
+ right:{label:'很滿足，覺得自己像島上的國王',result:'整座島都是你的土地，你一個人獨享這片與世無爭的自由天地。',dh:0,dm:20},
+ wrong:[{label:'覺得什麼都沒有，白忙一場',result:'翻翻航海日誌，你其實完成了好多事！',dh:0,dm:-15}],
+ journal:{when:'',place:'荒島・山頂',what:'回想這些日子為了求生所打造的一切，我的心靈得到滿足，覺得自己就像這座島上的國王。整座島都是我的土地，我獨享這片與世無爭的自由天地。',mood:'滿足'},
+ after:{scene:'footprint',journal:{when:'直到有一天',place:'荒島・沙灘',what:'沙灘上突然出現了一個人的腳印……',mood:'（請你猜猜看，魯賓遜會是什麼心情？）'}}}
+];
+/*END*/
+
+/* ===================== 基本工具與狀態 ===================== */
+const $=id=>document.getElementById(id);
+const cl=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const hexRgb=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
+const mix=(a,b,t)=>{const A=hexRgb(a),B=hexRgb(b);return '#'+A.map((v,i)=>Math.round(lerp(v,B[i],t)).toString(16).padStart(2,'0')).join('')};
+const el=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const TS=32,VW=11,VH=8,CW=VW*TS,CH=VH*TS,STEP_MS=150;
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const TOTAL=FLOW.filter(s=>s.k==='quest'||s.k==='mini').length;
+const cv=$('cv'),ctx=cv.getContext('2d');ctx.imageSmoothingEnabled=false;
+const S={};
+function resetState(){
+  Object.assign(S,{buildA:1,timeCard:null,talked:new Set(),i:-1,q:null,n:0,gone:new Set(),flags:{},h:70,m:60,done:0,journal:[],mode:'idle',map:null,mapId:'',
+    x:0,y:0,fx:0,fy:0,face:'down',mv:null,path:[],held:null,scene:null,mini:null,fade:null,shakeX:0,shakeY:0,
+    footA:0,finished:false,modalOpen:false,closeFn:null,camPx:{x:0,y:0},hp:{x:0,y:0},curMini:null});
+}
+resetState();
+
+/* 圖片：存在就自動使用，不存在就用程式畫的暫代圖 */
+const IMG_KEYS='hero-down hero-up hero-left hero-right grass sand sea sea2 cobble plank tree stump clay claygone wheat wheatgone rock rocktop trail cave cavefence caverubble peak site house fire fire2 canoe landing pillar reef wreck foot bld barrel crate parents ship rail cabin door mast cat cat2 dog parrot captain sailor sailor2'.split(' ');
+const imgs={};
+IMG_KEYS.forEach(k=>{const im=new Image();im.onload=()=>{imgs[k]=im};im.src='images/'+k+'.png'});
+
+/* 每個符號代表的地格（g：地面；o：上面的物件；solid：不能穿過；item：可以收集） */
+const TILE={
+ '~':{g:'sea',solid:1},'.':{g:'sand'},'g':{g:'grass'},'e':{g:'sand'},
+ 'T':{g:'grass',o:'tree',solid:1,item:1},'c':{g:'grass',o:'clay',solid:1,item:1},'w':{g:'grass',o:'wheat',solid:1,item:1},
+ 'M':{g:'grass',solid:1},'C':{g:'grass',o:'cave'},'P':{g:'grass',o:'peak'},'t':{g:'grass',o:'trail'},'H':{g:'grass',o:'site'},'F':{g:'grass',o:'fire'},
+ 'B':{g:'sand',o:'canoe'},'D':{g:'sand',o:'landing'},'R':{g:'sand',o:'reef'},'s':{g:'sea',o:'wreck',solid:1},
+ 'y':{g:'grass',o:'tree',solid:1},'o':{g:'grass',o:'barrel',solid:1},'b':{g:'grass',o:'bld',solid:1},
+ 'r':{g:'cobble'},'N':{g:'cobble',o:'parents',solid:1},'S':{g:'sea',o:'ship',solid:1},'k':{g:'plank'},
+ 'l':{g:'plank',o:'rail',solid:1},'q':{g:'plank',o:'cabin',solid:1},'d':{g:'plank',o:'door'},'m':{g:'plank',o:'mast',solid:1},'u':{g:'plank',o:'crate',solid:1},
+ 'A':{g:'plank',o:'captain',solid:1},'X':{g:'plank',o:'sailor',solid:1},'Z':{g:'plank',o:'sailor2',solid:1}
+};
+
+/* ===================== 程式畫的暫代圖（32×32） ===================== */
+const SP={},cache={};
+const def=(k,fn)=>{SP[k]=fn};
+function rngFor(s){let a=0;for(const c of s)a=(a*31+c.charCodeAt(0))>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+function build(key,fn){
+  const c=document.createElement('canvas');c.width=c.height=TS;const g=c.getContext('2d');
+  const R=(col,x,y,w,h)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
+  const D=(col,cx,cy,r)=>{g.fillStyle=col;for(let y=-r;y<=r;y++){const w=Math.floor(Math.sqrt(r*r-y*y)+.5);g.fillRect(cx-w,cy+y,w*2,1)}};
+  fn(R,D,rngFor(key),g);return c;
+}
+function spr(key){if(imgs[key])return imgs[key];if(cache[key])return cache[key];return SP[key]?(cache[key]=build(key,SP[key])):null}
+function groundSpr(n,x,y,fr){
+  if(n==='sea')return (fr&&imgs.sea2)||imgs.sea||spr('sea'+fr);
+  if(imgs[n])return imgs[n];
+  return spr(n+((x*7+y*13)%3));
+}
+function fireSpr(fr){if(imgs.fire)return fr&&imgs.fire2?imgs.fire2:imgs.fire;return spr(fr?'fire2':'fire')}
+
+for(let v=0;v<3;v++){
+  def('grass'+v,(R,D,r)=>{R('#6cb55a',0,0,32,32);for(let i=0;i<20;i++)R(i%3?'#5ea84e':'#80c569',r()*30|0,r()*30|0,2,2);for(let i=0;i<4;i++){const x=r()*27|0,y=r()*26|0;R('#4b8f41',x,y+2,1,3);R('#4b8f41',x+2,y,1,3)}});
+  def('sand'+v,(R,D,r)=>{R('#efdba3',0,0,32,32);for(let i=0;i<22;i++)R(i%2?'#dcc58a':'#f8ecc6',r()*30|0,r()*30|0,2,1+i%2);for(let i=0;i<3;i++)R('#c9b277',r()*28|0,r()*28|0,3,2)});
+  def('cobble'+v,(R,D,r)=>{R('#a4a4ac',0,0,32,32);for(let y=0;y<32;y+=8){R('#85858f',0,y,32,1);const o=((y/8+v)%2)*8;for(let x=o;x<32;x+=16)R('#85858f',x,y,1,8)}for(let i=0;i<8;i++)R('#bdbdc5',r()*28|0,r()*28|0,3,1)});
+  def('plank'+v,(R,D,r)=>{R('#b98852',0,0,32,32);for(let y=0;y<32;y+=8){R('#8d6234',0,y,32,1);R('#cf9e66',0,y+1,32,1);R('#8d6234',(r()*26|0)+3,y+1,1,7)}R('#6b4423',3,3,2,2);R('#6b4423',27,19,2,2)});
+}
+for(let f=0;f<2;f++)def('sea'+f,R=>{R('#3b8fd0',0,0,32,32);R('#3485c5',0,16,32,16);for(let y=4;y<32;y+=9){const o=(f*8+y*3)%24;R('#72bbe9',o,y,10,2);R('#72bbe9',(o+16)%30,y+4,7,1)}});
+
+def('tree',(R,D)=>{R('#0000002e',8,27,16,3);R('#6b4423',13,19,6,11);R('#80552f',13,19,2,11);D('#2c7a3c',16,13,11);D('#38933f',14,12,9);D('#4fae52',12,10,5);D('#72c96b',11,8,2)});
+def('stump',R=>{R('#0000002e',8,26,16,3);R('#7a5230',11,17,10,11);R('#cfa468',11,15,10,4);R('#a97d46',14,16,4,1);R('#8b5f33',11,23,10,1)});
+def('clay',(R,D)=>{D('#a46c42',16,21,10);D('#c68a5c',13,18,6);R('#8c5a36',20,22,3,2);R('#8c5a36',9,24,2,2);R('#dba87a',11,15,3,1)});
+def('claygone',(R,D)=>{D('#8a6a45',16,22,9);D('#6e4f30',16,22,6)});
+def('wheat',R=>{for(let x=3;x<30;x+=5){R('#b49a2c',x+1,10,1,20);R('#f0cf4a',x,3,3,9);R('#fbe27a',x+1,4,1,4);R('#d9b83a',x,8,3,1)}});
+def('wheatgone',R=>{for(let x=3;x<30;x+=5)R('#c9b05a',x,24,2,6)});
+const MC={rock:'#8d8a84',lit:'#a9a69f',dk:'#6a6762',ol:'#46433f',snow:'#f2f6fa',snowd:'#cdd8e4'};
+/* 山：依照上下左右有沒有山，自動拼成金字塔形的大山（mask：上=1 下=2 左=4 右=8） */
+const mtFn=mask=>(R,D,r)=>{
+  const U=mask&1,Dn=mask&2,L=mask&4,Rt=mask&8;
+  if(U){
+    R(MC.rock,0,0,32,32);
+    for(let i=0;i<6;i++){const x=r()*28|0,y=r()*22|0;R(MC.lit,x,y,2,6);R(MC.dk,x+2,y+3,1,6)}
+    for(let i=0;i<5;i++)R(MC.dk,r()*26|0,r()*30|0,5,1);
+    if(!L){R(MC.dk,0,0,4,32);R(MC.ol,0,0,1,32)}
+    if(!Rt){R(MC.dk,28,0,4,32);R(MC.ol,31,0,1,32)}
+  }else if(!L&&!Rt){
+    for(let y=15;y<32;y++){const w=y-14;R(MC.lit,16-w,y,w,1);R(MC.dk,16,y,w,1);R(MC.ol,16-w,y,1,1);R(MC.ol,15+w,y,1,1)}
+  }else if(!L){
+    for(let x=0;x<32;x++){const y0=31-x;R(MC.rock,x,y0,1,32-y0);R(MC.lit,x,y0+1,1,2);R(MC.ol,x,y0,1,1)}
+    for(let i=0;i<6;i++){const x=4+(r()*24|0);R(MC.dk,x,31-x+4+(r()*6|0),3,1)}
+  }else if(!Rt){
+    for(let x=0;x<32;x++){const y0=x;R(MC.rock,x,y0,1,32-y0);R(MC.dk,x,y0+1,1,2);R(MC.ol,x,y0,1,1)}
+    for(let i=0;i<6;i++){const x=r()*24|0;R(MC.lit,x,x+4+(r()*6|0),3,1)}
+  }else{
+    R(MC.rock,0,10,32,22);for(let x=0;x<32;x+=4)R(MC.rock,x,6+(r()*4|0),4,5);R(MC.lit,0,10,32,2);R(MC.ol,0,9,32,1);
+    for(let i=0;i<5;i++)R(MC.dk,r()*26|0,12+(r()*18|0),5,1);
+  }
+  if(!Dn){R(MC.dk,0,28,32,4);R(MC.ol,0,31,32,1)}
+};
+for(let m=0;m<16;m++)def('mt'+m,mtFn(m));
+def('peak',R=>{
+  for(let y=15;y<32;y++){const w=y-14;R(MC.lit,16-w,y,w,1);R(MC.dk,16,y,w,1);R(MC.ol,16-w,y,1,1);R(MC.ol,15+w,y,1,1)}
+  for(let y=15;y<22;y++){const w=y-14;R(MC.snow,17-w,y,w-1,1);R(MC.snowd,16,y,w-1,1)}
+  R('#cdb07a',12,26,8,6);R('#5a4a38',16,2,1,13);R('#d23c34',17,2,8,5);R('#a82c26',17,6,8,1)});
+def('trail',(R,D,r)=>{R('#cdb07a',9,0,14,32);R('#a3814c',9,0,1,32);R('#a3814c',22,0,1,32);for(let i=0;i<6;i++)R(i%2?'#b99a62':'#dcc592',10+(r()*10|0),r()*30|0,2,1);for(const y of [6,18,28])R('#8d8a84',11+(y%5),y,3,2)});
+const arch=(R,D)=>{D('#2a1d14',16,18,7);R('#2a1d14',9,18,14,14);R('#3d2c1f',9,17,14,1);R(MC.ol,8,17,1,15);R(MC.ol,23,17,1,15)};
+def('cave',(R,D)=>arch(R,D));
+def('cavefence',(R,D)=>{arch(R,D);for(let x=6;x<28;x+=5){R('#8a5a2e',x,14,3,18);R('#b27c43',x,14,1,18);R('#5a3a1c',x,14,3,1)}});
+def('caverubble',(R,D)=>{arch(R,D);D('#7d7a74',12,26,5);D('#8d8a84',20,25,6);D('#6c6964',16,19,4);D('#5a5753',9,29,3)});
+def('site',R=>{for(const [x,y] of [[3,6],[25,6],[3,22],[25,22]]){R('#8a5a2e',x,y,4,9);R('#b27c43',x,y,1,9)}for(let x=8;x<24;x+=4){R('#efe2b0',x,9,2,1);R('#efe2b0',x,25,2,1)}for(let y=12;y<22;y+=4){R('#efe2b0',5,y,1,2);R('#efe2b0',27,y,1,2)}});
+def('house',R=>{R('#0000002e',3,28,26,3);R('#b9824c',4,14,24,15);for(let y=17;y<29;y+=4)R('#8d5e2f',4,y,24,1);for(let i=0;i<9;i++){const w=Math.min(15,i*2+3);R('#a2402f',16-w,2+i,w*2,1)}R('#82301f',1,11,30,3);R('#5a3a22',13,19,7,10);R('#9fd3f0',7,18,5,5);R('#9fd3f0',21,18,5,5);R('#7a5a48',22,1,4,6)});
+const firePit=R=>{R('#0000002e',6,27,20,3);for(let a=0;a<8;a++){const x=16+Math.round(Math.cos(a*.785)*9),y=22+Math.round(Math.sin(a*.785)*5);R('#7d7d85',x-2,y-2,5,4);R('#9a9aa2',x-2,y-2,5,1)}};
+def('fire',(R,D)=>{firePit(R);D('#e8522a',16,17,5);D('#f7b733',16,19,3);R('#fff2a8',15,19,2,3);R('#e8522a',14,12,3,4)});
+def('fire2',(R,D)=>{firePit(R);D('#e8522a',16,18,5);D('#f7b733',16,19,3);R('#fff2a8',15,20,2,2);R('#e8522a',18,13,3,4)});
+def('canoe',R=>{R('#0000002e',3,24,26,4);R('#8b5a2b',3,15,26,9);R('#a8743a',1,13,30,3);R('#5a3a1c',6,16,20,3);R('#c9964e',3,22,26,2);R('#d9b36a',21,3,2,16);R('#d9b36a',19,3,6,3)});
+def('landing',(R,D)=>{R('#8a5a2e',4,12,12,3);R('#6b4423',17,19,10,3);R('#a67844',9,24,12,3);D('#d8c48a',24,10,3);D('#c9b277',24,10,1);R('#6b4423',6,17,3,1)});
+def('pillar',R=>{R('#0000002e',8,28,16,3);R('#8d5e2f',13,5,6,24);R('#b27c43',13,5,2,24);R('#5a3a1c',13,11,6,1);R('#5a3a1c',13,15,6,1);R('#5a3a1c',13,19,6,1);R('#5a3a1c',12,4,8,2);R('#efe2b0',15,8,2,1)});
+def('reef',(R,D)=>{D('#4a4f57',10,23,7);D('#5c626c',21,21,6);D('#767d88',9,20,3);D('#767d88',20,18,2);R('#c9b27a',26,6,1,13);R('#c9b27a',24,5,3,2)});
+def('wreck',R=>{R('#d8f0ff',2,24,28,2);R('#6b4423',3,17,26,7);R('#8d5e2f',3,16,26,2);R('#4a2f18',14,3,3,14);R('#e8e2d0',17,4,9,6);R('#9a9482',20,6,3,3);R('#4a2f18',8,13,10,2)});
+def('foot',R=>{for(const [x,y] of [[9,6],[18,17]]){R('#b39a63',x,y+3,5,8);R('#b39a63',x-1,y+11,7,3);for(let i=0;i<4;i++)R('#b39a63',x-1+i*2,y,1,2)}});
+def('bld',R=>{R('#b24a3a',0,2,32,13);for(let y=4;y<15;y+=3)R('#8f3a2d',0,y,32,1);R('#d9d2c2',0,15,32,17);R('#bdb5a3',0,15,32,2);R('#9fd3f0',5,20,7,7);R('#9fd3f0',20,20,7,7);R('#6b5a4a',5,27,7,1);R('#6b5a4a',20,27,7,1)});
+def('barrel',R=>{R('#0000002e',7,27,18,3);R('#9a6a3a',8,9,16,18);R('#b88450',10,9,3,18);R('#5a3a1c',8,12,16,2);R('#5a3a1c',8,22,16,2);R('#7a5028',9,7,14,3)});
+def('crate',R=>{R('#0000002e',5,27,22,3);R('#b0793e',5,8,22,20);R('#8a5a2e',5,8,22,2);R('#8a5a2e',5,26,22,2);R('#8a5a2e',5,8,2,20);R('#8a5a2e',25,8,2,20);for(let i=0;i<16;i++){R('#8a5a2e',8+i,10+i,1,1);R('#8a5a2e',23-i,10+i,1,1)}});
+def('parents',R=>{R('#0000002e',3,28,26,3);
+  R('#3b2f2f',5,3,10,3);R('#4a3a3a',7,1,6,3);R('#f2c9a0',6,6,8,6);R('#222',8,8,1,1);R('#222',11,8,1,1);R('#3f6fa8',5,12,10,12);R('#2c4c78',5,12,10,2);R('#3a3a3a',6,24,3,6);R('#3a3a3a',11,24,3,6);
+  R('#8a4a2a',18,3,9,5);R('#f2c9a0',19,7,7,6);R('#222',21,9,1,1);R('#222',24,9,1,1);R('#b04a6a',17,13,11,5);R('#b04a6a',16,18,13,8);R('#8c3a54',16,24,13,2);R('#3a3a3a',19,26,3,4);R('#3a3a3a',24,26,3,4)});
+def('ship',R=>{R('#d8f0ff',1,25,30,2);R('#6d4122',2,17,28,8);R('#8d5e2f',2,16,28,2);R('#4a2f18',15,1,2,16);R('#f4efe0',17,3,11,10);R('#f4efe0',5,6,9,8);R('#d23c34',17,0,6,3)});
+def('rail',R=>{R('#8d6234',0,3,32,4);R('#b98852',0,3,32,1);for(const x of [2,15,28])R('#6b4423',x,3,3,22);R('#cfc3a0',0,12,32,1)});
+def('cabin',R=>{R('#8a5a34',0,0,32,32);for(let x=0;x<32;x+=8){R('#6a4224',x,0,1,32);R('#9c6a40',x+1,0,1,32)}R('#5b3a20',0,0,32,2);R('#5b3a20',0,30,32,2)});
+def('door',R=>{R('#8a5a34',0,0,32,32);R('#4b2f19',5,1,22,31);R('#6b4423',8,4,16,28);R('#e6c35a',20,18,3,3);R('#4b2f19',16,4,1,28)});
+def('mast',R=>{R('#0000002e',6,27,20,3);R('#4a2f18',9,22,14,8);R('#6b4423',13,0,6,26);R('#80552f',13,0,2,26);R('#d9cdb0',8,8,2,14);R('#d9cdb0',22,8,2,14)});
+const heroFn=dir=>R=>{
+  const f=dir==='right',Q=(c,x,y,w,h)=>R(c,f?TS-x-w:x,y,w,h);
+  R('#0000002e',9,29,14,3);
+  if(dir==='down'||dir==='up'){
+    Q('#4a2c17',10,3,12,dir==='up'?13:6);
+    if(dir==='down'){Q('#f4c9a1',11,8,10,8);Q('#222',13,11,2,2);Q('#222',18,11,2,2);Q('#4a2c17',10,8,2,4);Q('#4a2c17',20,8,2,4)}
+    Q('#f2f2ee',9,16,14,9);Q('#d44a3c',12,16,8,2);Q('#f4c9a1',7,17,2,7);Q('#f4c9a1',23,17,2,7);
+    Q('#5b4636',10,25,12,4);Q('#2d2118',10,29,5,3);Q('#2d2118',17,29,5,3);
+  }else{
+    Q('#4a2c17',11,3,11,7);Q('#f4c9a1',10,8,9,8);Q('#222',12,11,2,2);Q('#4a2c17',17,8,5,8);
+    Q('#f2f2ee',10,16,12,9);Q('#d44a3c',11,16,9,2);Q('#f4c9a1',14,17,3,7);
+    Q('#5b4636',11,25,10,4);Q('#2d2118',10,29,6,3);Q('#2d2118',16,29,6,3);
+  }
+};
+['down','up','left','right'].forEach(d=>def('hero-'+d,heroFn(d)));
+const catFn=(body,belly)=>R=>{R('#0000002e',7,27,17,3);R(body,8,17,14,9);R(body,6,11,9,8);R(body,6,9,3,3);R(body,12,9,3,3);R('#222',8,14,2,2);R('#222',12,14,2,2);R(body,22,14,3,10);R(belly,9,24,3,2);R(belly,16,24,3,2)};
+def('cat',catFn('#e08a3c','#fff'));def('cat2',catFn('#9aa3ad','#f2f5f8'));
+def('dog',R=>{R('#0000002e',5,27,22,3);R('#a8743a',7,16,16,10);R('#a8743a',4,9,11,9);R('#6b4423',3,9,4,8);R('#f4e8d0',6,14,6,4);R('#222',8,12,2,2);R('#222',3,15,3,2);R('#a8743a',23,13,3,7);R('#8a5a2e',9,26,3,3);R('#8a5a2e',19,26,3,3)});
+const crewFn=(hat,skin,shirt,stripe,pants)=>R=>{R('#0000002e',7,28,18,3);R(hat,10,3,12,5);R(skin,11,8,10,8);R('#222',13,11,2,2);R('#222',18,11,2,2);R(shirt,9,16,14,10);for(let y=17;y<26;y+=3)R(stripe,9,y,14,1);R(skin,6,17,3,8);R(skin,23,17,3,8);R(pants,10,26,12,3);R('#2d2118',10,29,5,3);R('#2d2118',17,29,5,3)};
+def('sailor',crewFn('#c0463a','#f2c9a0','#f2f2ee','#2d4f8a','#4a5a6a'));
+def('sailor2',crewFn('#e0b73a','#c98f64','#f2f2ee','#a8352b','#5a4a3a'));
+def('captain',R=>{R('#0000002e',7,28,18,3);R('#1f2f4a',9,2,14,5);R('#14202f',8,6,16,2);R('#e0c34a',15,3,2,2);R('#f2c9a0',11,8,10,6);R('#e8e8e8',10,12,12,5);R('#222',13,10,2,2);R('#222',18,10,2,2);R('#1f3a6a',7,17,18,10);R('#e0c34a',15,18,2,2);R('#e0c34a',15,22,2,2);R('#f2c9a0',5,19,3,6);R('#f2c9a0',24,19,3,6);R('#222',10,27,5,4);R('#222',17,27,5,4)});
+def('parrot',R=>{R('#2fa84f',13,10,7,12);R('#d6372b',13,7,7,5);R('#f2c14e',20,10,3,2);R('#1d6fb8',12,20,3,8);R('#1d6fb8',17,20,3,8);R('#fff',16,9,2,2);R('#222',17,10,1,1)});
+
+/* ===================== 地圖繪製 ===================== */
+const rect=(c,x,y,w,h)=>{ctx.fillStyle=c;ctx.fillRect(x|0,y|0,w|0,h|0)};
+const disc=(c,cx,cy,r)=>{ctx.fillStyle=c;for(let y=-r;y<=r;y++){const w=Math.floor(Math.sqrt(r*r-y*y)+.5);ctx.fillRect((cx-w)|0,(cy+y)|0,w*2,1)}};
+function findChar(ch,map=S.map){
+  if(!map.pos)map.pos={};
+  if(map.pos[ch]===undefined){map.pos[ch]=null;map.rows.forEach((r,y)=>{const x=r.indexOf(ch);if(x>=0&&!map.pos[ch])map.pos[ch]={x,y}})}
+  return map.pos[ch];
+}
+function solidAt(x,y){
+  const ch=S.map.rows[y][x],d=TILE[ch];
+  if(ch==='H'&&S.flags.house)return true;
+  return !!(d&&d.solid&&!S.gone.has(S.mapId+x+','+y));
+}
+function markSet(){
+  const q=S.q;if(!q||S.mode!=='map')return '';
+  if(q.type==='chat')return Object.keys(q.npcs).filter(c=>!S.talked.has(c)).join('');
+  if(q.type==='collect'&&S.n<q.need)return q.item;
+  return q.goal||'';
+}
+function goalChar(){const q=S.q;if(!q||S.mode!=='map')return null;if(q.type==='collect'&&S.n<q.need)return null;return q.goal}
+const MT='MCtP';
+const isMt=(x,y)=>{const r=S.map.rows;return y>=0&&x>=0&&y<r.length&&x<r[0].length&&MT.includes(r[y][x])};
+const mtMask=(x,y)=>(isMt(x,y-1)?1:0)|(isMt(x,y+1)?2:0)|(isMt(x-1,y)?4:0)|(isMt(x+1,y)?8:0);
+function mtSpr(mask){if(imgs.rock)return(!(mask&1)&&imgs.rocktop)?imgs.rocktop:imgs.rock;return spr('mt'+mask)}
+function drawTile(px,py,x,y,fr){
+  const ch=S.map.rows[y][x],d=TILE[ch]||TILE.g,gone=S.gone.has(S.mapId+x+','+y);
+  const gs=groundSpr(d.g,x,y,fr);if(gs)ctx.drawImage(gs,px,py,TS,TS);
+  if(ch==='M'||ch==='C'||ch==='t'){const m=mtSpr(mtMask(x,y));if(m)ctx.drawImage(m,px,py,TS,TS)}
+  let o=d.o;
+  if(gone&&d.item)o={T:'stump',c:'claygone',w:'wheatgone'}[ch];
+  else if(ch==='H'&&S.flags.house){
+    const a=S.buildA,s=spr('house');
+    if(a<1){const k=spr('site');if(k)ctx.drawImage(k,px,py,TS,TS)}
+    if(s&&a>0){const sy=Math.round(TS*(1-a));ctx.drawImage(s,0,sy,TS,TS-sy,px,py+sy,TS,TS-sy)}
+    return;
+  }
+  else if(ch==='C'&&S.flags.quake)o='caverubble';
+  else if(ch==='C'&&S.flags.cave)o='cavefence';
+  else if(ch==='D'&&S.flags.pillar)o='pillar';
+  if(ch==='e'){if(S.flags.foot){ctx.globalAlpha=S.footA;const s=spr('foot');if(s)ctx.drawImage(s,px,py,TS,TS);ctx.globalAlpha=1}return}
+  if(ch==='F'){const s=fireSpr(fr);if(s)ctx.drawImage(s,px,py,TS,TS);return}
+  if(o){const s=spr(o);if(s)ctx.drawImage(s,px,py,TS,TS)}
+}
+function marker(px,py,t){
+  const y=py-5+Math.round(Math.sin(t*5)*2);
+  for(let i=0;i<7;i++){const w=14-i*2;rect('#1a2b3d',px+16-w/2-1,y+i*2-1,w+2,3)}
+  for(let i=0;i<7;i++){const w=14-i*2;rect('#ffd84a',px+16-w/2,y+i*2,w,2)}
+}
+const PETS=[['cat',-1,1],['cat2',-2,0],['dog',1,1],['parrot',1,-1]];
+function drawMap(t){
+  const rows=S.map.rows,MW=rows[0].length,MH=rows.length,fr=Math.floor(t*2)%2;
+  const cx=cl(S.fx-VW/2+.5,0,Math.max(0,MW-VW)),cy=cl(S.fy-VH/2+.5,0,Math.max(0,MH-VH));
+  const camX=Math.round(cx*TS),camY=Math.round(cy*TS);S.camPx={x:camX,y:camY};
+  const ox=-camX+Math.round(S.shakeX),oy=-camY+Math.round(S.shakeY);
+  rect('#0b2236',0,0,CW,CH);
+  const x0=Math.max(0,Math.floor(camX/TS)),x1=Math.min(MW-1,Math.floor((camX+CW-1)/TS));
+  const y0=Math.max(0,Math.floor(camY/TS)),y1=Math.min(MH-1,Math.floor((camY+CH-1)/TS));
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)drawTile(x*TS+ox,y*TS+oy,x,y,fr);
+  if(S.flags.pets&&S.mapId==='island'){const H=findChar('H');PETS.forEach(([k,dx,dy],i)=>{const s=spr(k);if(s)ctx.drawImage(s,(H.x+dx)*TS+ox,(H.y+dy)*TS+oy+Math.round(Math.sin(t*2.5+i*1.7)),TS,TS)})}
+  const hx=Math.round(S.fx*TS)+ox,hy=Math.round(S.fy*TS)+oy-(S.mv?Math.round(Math.abs(Math.sin(t*16))*2):0);
+  S.hp={x:hx,y:hy};const hs=spr('hero-'+S.face);if(hs)ctx.drawImage(hs,hx,hy,TS,TS);
+  const ms=markSet();
+  if(ms)for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const ch=rows[y][x];if(ms.includes(ch)&&!S.gone.has(S.mapId+x+','+y))marker(x*TS+ox,y*TS+oy,t)}
+}
+
+/* ===================== 場景動畫（每段約 2～4 秒，可以跳過） ===================== */
+function bands(c0,c1,y0,y1,n=12){const h=(y1-y0)/n;for(let i=0;i<n;i++)rect(mix(c0,c1,i/(n-1)),0,y0+i*h,CW,h+1)}
+function waves(y0,col,hi,amp,t,sp){rect(col,0,y0,CW,CH-y0);for(let r=0;r*11+y0<CH;r++){const y=y0+4+r*11;for(let x=-20;x<CW;x+=26){const o=Math.sin(t*sp+r*1.3+x*.04)*amp;rect(hi,x+((r*9)%26)+o,y,12,2)}}}
+function ship(cx,cy,rot,s){
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(rot);ctx.scale(s,s);
+  ctx.fillStyle='#6d4122';ctx.beginPath();ctx.moveTo(-36,0);ctx.lineTo(36,0);ctx.lineTo(26,15);ctx.lineTo(-26,15);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#8d5e2f';ctx.fillRect(-36,-3,72,4);ctx.fillStyle='#4a2f18';ctx.fillRect(-2,-52,4,52);
+  ctx.fillStyle='#f4efe0';ctx.fillRect(3,-50,26,30);ctx.fillRect(-27,-44,22,24);
+  ctx.fillStyle='#d9d2bd';ctx.fillRect(3,-36,26,2);ctx.fillRect(-27,-32,22,2);
+  ctx.fillStyle='#d23c34';ctx.fillRect(3,-58,13,7);ctx.restore();
+}
+const SCENES={
+depart:{dur:2.6,cap:'船剛開出港口，風浪就漸漸變強了……',draw(p,t){
+  bands('#9fd2ee','#e0f1fa',0,150);disc('#fff3b0',282,46,15);
+  const sl=-p*70;for(let i=0;i<7;i++){const x=10+i*30+sl,h=22+((i*7)%3)*8;rect('#5f7184',x,126-h,24,h);rect('#a8493a',x-2,120-h,28,6)}
+  waves(150,'#3b8fd0','#7ec6ee',2+p*6,t,3+p*3);
+  ship(150+p*60,150+Math.sin(t*3)*(2+p*6),Math.sin(t*2.2)*(.02+.12*p),1.15);
+}},
+sunset:{dur:3.4,cap:'黃昏了。火紅的夕陽和閃著金光的波浪，讓魯賓遜忘了不舒服。',draw(p,t){
+  const k=cl(p*1.1);bands(mix('#76889c','#f0814a',k),mix('#a9b5c0','#ffd98c',k),0,152);
+  disc(mix('#fff3c4','#ff7a3a',k),240,lerp(60,128,k),22);
+  for(let i=0;i<3;i++){const x=((i*130+t*6)%420)-30;rect(mix('#c4c9d0','#ff9d94',k),x,34+i*26,70,9);rect(mix('#d7dbe0','#ffc2a8',k),x+10,28+i*26,44,7)}
+  waves(152,mix('#38688e','#d86f3e',k),mix('#6a98be','#ffd36a',k),2,t,2);
+  if(k>.3)for(let i=0;i<26;i++){const y=156+((i*17)%90),x=200+((i*29)%90)+Math.sin(t*2+i)*4;rect('#fff2b0',x,y,Math.max(3,10-((y-156)/12|0)),2)}
+  ship(95,152+Math.sin(t*1.6)*2,Math.sin(t*1.4)*.03,.9);
+}},
+voyage:{dur:3.2,cap:'歷經多年的航行後，魯賓遜的船駛向非洲……',draw(p,t){
+  rect('#dbe8e4',0,0,CW,CH);ctx.strokeStyle='#b4c6c0';ctx.lineWidth=1;ctx.beginPath();
+  for(let x=0;x<=CW;x+=32){ctx.moveTo(x+.5,0);ctx.lineTo(x+.5,CH)}for(let y=0;y<=CH;y+=32){ctx.moveTo(0,y+.5);ctx.lineTo(CW,y+.5)}ctx.stroke();
+  const land=pts=>{ctx.beginPath();pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fillStyle='#d3c594';ctx.fill();ctx.strokeStyle='#6b5a34';ctx.lineWidth=2;ctx.stroke()};
+  land([[44,34],[84,22],[104,52],[92,92],[66,108],[40,84],[50,58]]);
+  land([[214,112],[290,92],[352,118],[352,256],[246,256],[222,196],[210,150]]);
+  const A=[96,84],C=[150,176],B=[226,152],pt=s=>[(1-s)*(1-s)*A[0]+2*(1-s)*s*C[0]+s*s*B[0],(1-s)*(1-s)*A[1]+2*(1-s)*s*C[1]+s*s*B[1]];
+  for(let s=0;s<=p;s+=.04){const [x,y]=pt(s);rect('#a8352b',x-1,y-1,3,3)}
+  const [sx,sy]=pt(p);ship(sx,sy-4,Math.sin(t*3)*.05,.32);
+  ctx.fillStyle='#3d3320';ctx.font='700 13px "Noto Sans TC",sans-serif';ctx.fillText('英國・約克夏',20,126);ctx.fillText('非洲',280,86);
+  ctx.fillStyle='#6b5a34';ctx.font='700 15px "Noto Sans TC",sans-serif';ctx.fillText('多年後……',112,206);
+}},
+storm:{dur:4.2,cap:'暴風雨來了！巨大的海浪把船捲起，又拋進了海裡……',draw(p,t){
+  const dk=cl(p/.35);bands(mix('#6a7f93','#131b25',dk),mix('#8ea2b3','#25303c',dk),0,150);
+  for(let i=0;i<5;i++){const x=((i*90+t*20)%460)-60;rect(mix('#8d9aa7','#1c2530',dk),x,18+i*14,110,16);rect(mix('#a5b1bd','#2a3541',dk),x+14,10+i*14,70,10)}
+  waves(140,mix('#2f6d98','#0e2434',dk),mix('#6aa0c8','#355f7c',dk),3+p*10,t,5+p*4);
+  const roll=Math.sin(t*3.2)*(.06+.1*p)+(p>.45?Math.min(1,(p-.45)/.3)*.9:0),sink=p>.5?(p-.5)*220:0;
+  ship(176,150+Math.sin(t*2.6)*(3+p*6)+sink,roll,1.15);
+  if(p>.4){const k=cl((p-.4)/.35);ctx.beginPath();ctx.moveTo(0,CH);for(let x=0;x<=CW;x+=8){ctx.lineTo(x,CH-k*190*(.55+.45*Math.sin(x*.025-t*3))*(1-Math.abs(x-CW*.5)/CW*.6))}ctx.lineTo(CW,CH);ctx.closePath();ctx.fillStyle='#2d78a8';ctx.fill();ctx.strokeStyle='#e8f6ff';ctx.lineWidth=3;ctx.stroke()}
+  ctx.strokeStyle='rgba(215,232,245,.7)';ctx.lineWidth=1;ctx.beginPath();
+  for(let i=0;i<90;i++){const x=((i*53)+t*260)%(CW+40)-20,y=((i*97)+t*520)%(CH+20)-10;ctx.moveTo(x,y);ctx.lineTo(x-5,y+12)}ctx.stroke();
+  if(!RM&&p>.36&&p<.44){ctx.globalAlpha=.4*(1-(p-.36)/.08);rect('#fff',0,0,CW,CH);ctx.globalAlpha=1}
+  if(p>.82){ctx.globalAlpha=(p-.82)/.18;rect('#05080c',0,0,CW,CH);ctx.globalAlpha=1}
+}},
+timecard:{dur:2.6,cap:'',draw(p,t){
+  bands('#0a1826','#16344c',0,CH,16);
+  for(let i=0;i<18;i++){const x=(i*61)%CW,y=(i*37)%150;rect(i%3?'#6f8fa8':'#cfe0ee',x,y,2,2)}
+  const sx=lerp(30,322,p),sy=190-Math.sin(p*Math.PI)*110;disc('#f4d27a',sx,sy,9);
+  rect('#0d2438',0,200,CW,CH-200);
+}},
+build:{dur:2.6,map:1,cap:'魯賓遜一根一根搭起木頭，木屋慢慢蓋好了……',
+  start(){setFlags({house:1});S.buildA=0},
+  pre(p){S.buildA=p},
+  draw(p,t){
+    const H=findChar('H'),bx=H.x*TS-S.camPx.x,by=H.y*TS-S.camPx.y;
+    for(let i=0;i<6;i++){const a=(p*3+i*.17)%1;rect(i%2?'#ffe9a0':'#ffffff',bx+4+((i*9)%24),by+28-a*26,2,2)}
+  },end(){S.buildA=1}},
+quake:{dur:2.6,map:1,cap:'突然，大地劇烈搖晃起來！',
+  pre(p){const a=RM?0:(p<.85?7:3)*(1-p*.4);S.shakeX=(Math.random()-.5)*a;S.shakeY=(Math.random()-.5)*a},
+  draw(p,t){
+    for(let i=0;i<16;i++){const x=(i*47)%CW,y=((p*2.2+i*.17)%1)*CH,s=4+(i%4)*2;rect('#7d7a74',x,y,s,s);rect('#5f5c57',x+s/2,y+s/2,s/2,s/2)}
+    ctx.fillStyle='rgba(140,120,95,'+(.3*Math.sin(p*Math.PI)).toFixed(3)+')';ctx.fillRect(0,0,CW,CH);
+  },end(){S.shakeX=S.shakeY=0}},
+footprint:{dur:4,map:1,cap:'直到有一天，沙灘上突然出現了一個人的腳印……',
+  start(){const b=findChar('B');S.x=S.fx=b.x-1;S.y=S.fy=b.y;S.face='down';S.flags.foot=1;S.footA=0},
+  pre(p){S.footA=cl((p-.25)/.45)},
+  draw(p,t){if(p>.6){const x=S.hp.x+9,y=S.hp.y-22-Math.round(Math.sin(t*6)*2);rect('#16283a',x-2,y-2,18,24);rect('#fff',x,y,14,20);rect('#d23c34',x+5,y+3,4,9);rect('#d23c34',x+5,y+14,4,3)}}}
+};
+function drawMini(t){
+  bands('#9ed3ef','#e2f2fb',0,88);waves(88,'#2f78b4','#6fb4e2',3,t,4);
+  for(let i=0;i<16;i++){const x=CW-((t*180+i*67)%(CW+40)),y=100+((i*41)%150);rect('#c6e6f7',x,y,24,2)}
+  disc('#4a4f57',30,104,14);disc('#5c626c',58,100,10);
+  rect('#ecd9a1',CW-52,88,52,CH-88);for(let i=0;i<12;i++)rect('#dcc589',CW-50+(i*13)%46,100+(i*29)%140,3,2);
+  rect('#6cb55a',CW-52,60,52,34);disc('#2c7a3c',CW-24,50,16);rect('#6b4423',CW-26,58,5,14);
+  const m=S.mini,x=lerp(70,CW-130,m.prog),y=158+Math.sin(t*5)*2;
+  rect('#8b5a2b',x,y,58,13);rect('#a8743a',x-4,y-3,66,4);rect('#5a3a1c',x+8,y+2,40,3);
+  rect('#f4c9a1',x+26,y-14,9,9);rect('#4a2c17',x+25,y-17,11,5);rect('#f2f2ee',x+24,y-6,13,8);rect('#d9b36a',x+48,y-10,3,26);
+  if(performance.now()-m.tap<160){rect('#fff',x+44,y+14,14,2);rect('#fff',x+50,y+18,8,2)}
+  ctx.fillStyle='#fff';ctx.font='700 14px "Noto Sans TC",sans-serif';ctx.fillText('← 急流',20,60);
+}
+
+/* ===================== 主迴圈 ===================== */
+let lastTs=0;
+function update(ts){
+  const dt=Math.min(.1,(ts-lastTs)/1000||0);lastTs=ts;
+  if(S.scene){const sc=S.scene;sc.p=cl((ts-sc.t0)/(sc.dur*1000));if(sc.p>=1)endScene();return}
+  if(S.mode==='mini'){const m=S.mini;m.prog=Math.max(0,m.prog-dt*.1);const f=$('pfill');if(f)f.style.width=Math.round(m.prog*100)+'%';if(m.prog>=1)endMini();return}
+  if(S.mode!=='map')return;
+  if(S.mv){
+    const k=cl((ts-S.mv.t0)/STEP_MS);S.fx=lerp(S.mv.x0,S.mv.x1,k);S.fy=lerp(S.mv.y0,S.mv.y1,k);
+    if(k>=1){S.x=S.mv.x1;S.y=S.mv.y1;S.fx=S.x;S.fy=S.y;S.mv=null;landed()}
+  }
+  if(!S.mv&&S.mode==='map'){
+    const d=S.held||S.path.shift();
+    if(d){tryStep(d.dx,d.dy);if(!S.mv)S.path=[]}
+  }
+}
+function render(ts){
+  const t=ts/1000,sc=S.scene;
+  if(sc&&!sc.map)sc.draw(sc.p,t);
+  else if(S.mode==='mini'&&S.mini)drawMini(t);
+  else if(S.map){if(sc&&sc.pre)sc.pre(sc.p);drawMap(t);if(sc)sc.draw(sc.p,t)}
+  else SCENES.depart.draw(.3,t);
+  if(S.fade){const k=1-cl((ts-S.fade.t0)/S.fade.dur);if(k<=0)S.fade=null;else{ctx.globalAlpha=k;rect(S.fade.c,0,0,CW,CH);ctx.globalAlpha=1}}
+}
+function loop(){const ts=performance.now();update(ts);render(ts);requestAnimationFrame(loop)}
+
+/* ===================== 移動與互動 ===================== */
+let lastBump=0;
+function bumpMsg(m){const n=performance.now();if(n-lastBump>1400){lastBump=n;toast(m)}}
+function tryStep(dx,dy){
+  S.face=dx>0?'right':dx<0?'left':dy>0?'down':'up';
+  const rows=S.map.rows,nx=S.x+dx,ny=S.y+dy;
+  if(ny<0||nx<0||ny>=rows.length||nx>=rows[0].length)return false;
+  const ch=rows[ny][nx],d=TILE[ch],key=S.mapId+nx+','+ny,q=S.q;
+  if(q&&q.type==='chat'&&q.npcs[ch]){talk(ch);return false}
+  if(d&&d.item&&!S.gone.has(key)){
+    if(q&&q.type==='collect'&&q.item===ch&&S.n<q.need){S.gone.add(key);S.n++;toast(q.itemName+' '+S.n+'／'+q.need);$('qg').textContent=goalLine();return false}
+    bumpMsg('現在還用不到這個。');return false;
+  }
+  if(solidAt(nx,ny)){if(ch===goalChar())arrive();return false}
+  S.mv={x0:S.x,y0:S.y,x1:nx,y1:ny,t0:performance.now()};return true;
+}
+function landed(){
+  $('qg').textContent=goalLine();
+  if(S.q&&S.map.rows[S.y][S.x]===goalChar())arrive();
+}
+function hint(ch){
+  let best=null;
+  S.map.rows.forEach((r,y)=>[...r].forEach((c,x)=>{if(!ch.includes(c)||S.gone.has(S.mapId+x+','+y))return;const d=Math.abs(x-S.x)+Math.abs(y-S.y);if(!best||d<best.d)best={d,x,y}}));
+  if(!best||best.d===0)return '';
+  const dx=best.x-S.x,dy=best.y-S.y,ns=dy<-1?'北':dy>1?'南':'',ew=dx<-1?'西':dx>1?'東':'';
+  return '（'+((ns+ew)||'就在附近')+(ns+ew?'方':'')+'，約 '+best.d+' 步）';
+}
+function goalLine(){
+  const q=S.q;if(!q)return '';
+  if(q.type==='chat')return '目標：和船上的人聊聊天 '+S.n+'／'+Object.keys(q.npcs).length+hint(Object.keys(q.npcs).filter(c=>!S.talked.has(c)).join(''));
+  if(q.type==='collect'&&S.n<q.need)return '目標：收集'+q.itemName+' '+S.n+'／'+q.need+hint(q.item);
+  return '目標：前往'+q.goalName+hint(q.goal);
+}
+function route(tx,ty){
+  const rows=S.map.rows,MW=rows[0].length,MH=rows.length;
+  if(tx<0||ty<0||tx>=MW||ty>=MH||(tx===S.x&&ty===S.y))return;
+  const K=(x,y)=>y*MW+x,prev=new Map(),qu=[[S.x,S.y]];prev.set(K(S.x,S.y),null);
+  while(qu.length){
+    const [x,y]=qu.shift();if(x===tx&&y===ty)break;
+    for(const [dx,dy] of [[0,-1],[0,1],[-1,0],[1,0]]){
+      const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=MW||ny>=MH||prev.has(K(nx,ny)))continue;
+      if(solidAt(nx,ny)&&!(nx===tx&&ny===ty))continue;
+      prev.set(K(nx,ny),[x,y,dx,dy]);qu.push([nx,ny]);
+    }
+  }
+  if(!prev.has(K(tx,ty))){bumpMsg('走不到那裡。');return}
+  const path=[];let c=[tx,ty];
+  for(;;){const p=prev.get(K(c[0],c[1]));if(!p)break;path.unshift({dx:p[2],dy:p[3]});c=[p[0],p[1]]}
+  S.path=path;
+}
+
+/* ===================== 狀態、日誌、提示 ===================== */
+const tq=[];let tbusy=false;
+function toast(m){tq.push(m);if(!tbusy)nextToast()}
+function nextToast(){const m=tq.shift(),t=$('toast');if(!m){tbusy=false;t.classList.remove('show');return}tbusy=true;t.textContent=m;t.classList.add('show');setTimeout(nextToast,1700)}
+function buildHud(){['hb','mb'].forEach(id=>{const b=$(id);b.replaceChildren();for(let i=0;i<10;i++)b.append(document.createElement('i'))})}
+function fillBar(id,v){const b=$(id);[...b.children].forEach((s,i)=>s.classList.toggle('on',i<Math.round(v/10)));b.classList.toggle('low',v<40)}
+function hud(){fillBar('hb',S.h);fillBar('mb',S.m);$('hv').textContent=S.h;$('mv').textContent=S.m}
+function pulse(id){const e=$(id);e.classList.remove('pulse');void e.offsetWidth;e.classList.add('pulse')}
+function stats(dh,dm){
+  if(!dh&&!dm)return;
+  S.h=cl(S.h+dh,10,100);S.m=cl(S.m+dm,10,100);hud();
+  const p=[];if(dh){p.push('健康 '+(dh>0?'+':'')+dh);pulse('hs')}if(dm){p.push('心情 '+(dm>0?'+':'')+dm);pulse('ms')}
+  toast(p.join('　'));
+}
+function progress(){$('pg').style.width=(S.done/TOTAL*100)+'%'}
+function addJournal(j){if(!j)return;S.journal.push(j);$('jdot').hidden=false;toast('航海日誌多了一則')}
+function setFlags(f){
+  Object.assign(S.flags,f);
+  if(f.house&&S.map.rows[S.y][S.x]==='H'){S.y+=1;S.fy=S.y}
+}
+
+/* ===================== 對話與選擇 ===================== */
+function opt(label,fn,cls){const b=el('button',cls||'opt',label);b.type='button';b.addEventListener('click',()=>fn(b));return b}
+function say(lines,done){
+  S.mode='dialog';let i=0;const box=$('dlg');
+  const show=()=>{
+    box.replaceChildren(el('p','line',lines[i]));const last=i===lines.length-1;
+    const b=opt(last?'好 ▸':'下一句 ▸',()=>{if(last){box.replaceChildren();if(done)done()}else{i++;show()}},'next');
+    box.append(b);b.focus({preventScroll:true});
+  };
+  show();
+}
+function think(text,done){
+  S.mode='dialog';const box=$('dlg');box.replaceChildren(el('p','think',text));
+  const b=opt('我們討論完了 ▸',()=>{box.replaceChildren();done()},'next');box.append(b);b.focus({preventScroll:true});
+}
+function choose(q){
+  S.mode='dialog';const box=$('dlg');box.replaceChildren(el('p','prompt',q.prompt));
+  const list=shuffle([{t:q.right,ok:1},...q.wrong.map(w=>({t:w,ok:0}))]),msg=el('p','msg');msg.setAttribute('role','status');
+  const wrap=el('div');
+  list.forEach(o=>wrap.append(opt(o.t.label,b=>{
+    if(!o.ok){b.disabled=true;stats(o.t.dh,o.t.dm);msg.textContent=o.t.result+'　再想想，回課本'+q.para+'找找看。';return}
+    [...wrap.children].forEach(x=>x.disabled=true);stats(o.t.dh,o.t.dm);say([o.t.result],complete);
+  })));
+  box.append(wrap,msg);
+}
+function arrive(){
+  const q=S.q;S.mode='dialog';S.held=null;S.path=[];
+  const afterThink=()=>{if(q.right)choose(q);else complete()};
+  const afterLines=()=>{if(q.think)think(q.think,afterThink);else afterThink()};
+  if(q.lines)say(q.lines,afterLines);else afterLines();
+}
+function complete(){
+  const q=S.q;
+  if(!q.right)stats(q.dh||0,q.dm||0);
+  if(q.flag)setFlags(q.flag);
+  addJournal(q.journal);S.done++;progress();
+  if(q.after)afterQuest(q.after);else next();
+}
+function afterQuest(a){
+  const go=()=>{
+    if(a.dh||a.dm)stats(a.dh||0,a.dm||0);
+    if(a.flag)setFlags(a.flag);
+    addJournal(a.journal);
+    if(a.lines)say(a.lines,next);else next();
+  };
+  const sc=()=>{if(a.scene)playScene(a.scene,go);else go()};
+  if(a.time)playTime(a.time,sc);else sc();
+}
+function playTime(card,done){S.timeCard=card;playScene('timecard',done)}
+function talk(ch){
+  const q=S.q,n=q.npcs[ch],had=S.talked.has(ch);S.mode='dialog';S.held=null;S.path=[];
+  say(n.lines,()=>{
+    S.talked.add(ch);S.n=S.talked.size;
+    if(!had&&S.n>=Object.keys(q.npcs).length){complete();return}
+    S.mode='map';$('qg').textContent=goalLine();
+  });
+}
+
+/* ===================== 場景、小遊戲、流程 ===================== */
+function playScene(name,done){
+  const d=SCENES[name];S.mode='scene';S.held=null;S.path=[];
+  if(d.start)d.start();
+  S.scene=Object.assign({},d,{t0:performance.now(),p:0,done});
+  if(RM)S.scene.dur=d.dur*.5;
+  $('cap').textContent=d.cap||'';$('cap').hidden=!d.cap;$('skip').hidden=false;
+  if(name==='timecard'){const tc=$('tc');tc.replaceChildren(el('b','',S.timeCard.text),...(S.timeCard.sub||[]).map(x=>el('span','',x)));tc.hidden=false;tc.classList.remove('go');void tc.offsetWidth;tc.classList.add('go')}
+}
+function endScene(){
+  const sc=S.scene;if(sc.end)sc.end();
+  S.scene=null;S.mode='dialog';$('cap').hidden=true;$('skip').hidden=true;$('tc').hidden=true;
+  if(sc.done)sc.done();
+}
+function startMini(st){
+  S.curMini=st;
+  say(st.lines,()=>{
+    S.mode='mini';S.mini={prog:.12,tap:0};
+    const box=$('dlg'),bar=el('div','pbar'),fill=el('i');fill.id='pfill';bar.append(fill);
+    const b=el('button','row','划！');b.type='button';b.id='rowbtn';
+    b.addEventListener('pointerdown',e=>{e.preventDefault();rowTap()});
+    b.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();rowTap()}});
+    box.replaceChildren(el('p','think',st.instr),bar,b);
+  });
+}
+function rowTap(){if(S.mode==='mini'){S.mini.prog=Math.min(1,S.mini.prog+.085);S.mini.tap=performance.now()}}
+function endMini(){
+  const st=S.curMini;S.mode='dialog';S.mini=null;$('dlg').replaceChildren();
+  stats(st.dh,st.dm);addJournal(st.journal);S.done++;progress();say(st.win,next);
+}
+function loadMap(id,pos){
+  const m=MAPS[id];S.map=m;S.mapId=id;m.id=id;
+  if(pos){S.x=S.fx=pos[0];S.y=S.fy=pos[1]}
+  S.mv=null;S.path=[];S.face='down';
+}
+function startQuest(q){
+  if(q.map&&q.map!==S.mapId)loadMap(q.map,q.pos);else if(q.pos){S.x=S.fx=q.pos[0];S.y=S.fy=q.pos[1]}
+  S.q=q;S.n=0;S.talked=new Set();S.mode='map';S.held=null;S.path=[];
+  if(q.flagStart)setFlags(q.flagStart);
+  $('dlg').replaceChildren();
+  $('qt').textContent=q.title;$('qm').textContent=q.mission;
+  $('qp').textContent=S.map.name+(q.para?'　・　課文'+q.para:'');
+  $('part').textContent=q.part===2?'後半：荒島求生':'前半：出海與船難';
+  $('qg').textContent=goalLine();
+}
+function next(){runStep(S.i+1)}
+function runStep(i){
+  S.i=i;const st=FLOW[i];
+  if(!st){finish();return}
+  if(st.k==='quest')startQuest(st);
+  else if(st.k==='mini')startMini(st);
+  else if(st.k==='pause')showPause(st);
+  else if(st.k==='time')playTime(st,()=>{if(st.flag)setFlags(st.flag);next()});
+  else if(st.k==='scene')playScene(st.name,()=>{
+    if(st.to)loadMap(st.to.map,st.to.pos);
+    if(st.fade)S.fade={c:st.fade,t0:performance.now(),dur:1600};
+    addJournal(st.journal);
+    if(st.say)say(st.say,next);else next();
+  });
+}
+function finish(){S.finished=true;S.mode='dialog';$('qg').textContent='';showEnd()}
+
+/* ===================== 視窗：日誌、說明、前半結束、結尾 ===================== */
+function openSheet(build,closeFn){
+  const sh=$('sheet');sh.replaceChildren();build(sh);$('modal').hidden=false;S.modalOpen=true;S.closeFn=closeFn||null;
+  sh.scrollTop=0;const f=sh.querySelector('button');if(f)f.focus({preventScroll:true});
+}
+function closeSheet(){$('modal').hidden=true;S.modalOpen=false;S.closeFn=null}
+function openJournal(back){
+  if(S.scene||S.mode==='mini'||S.mode==='idle')return;
+  $('jdot').hidden=true;
+  const close=()=>{closeSheet();if(back)back()};
+  openSheet(sh=>{
+    sh.append(el('h2','','航海日誌'));
+    sh.append(el('p','','魯賓遜每完成一件事，就會寫下一則日誌。'));
+    const log=el('div','log');
+    if(!S.journal.length)log.append(el('p','empty','還沒有日誌。完成第一個任務，魯賓遜就會寫下第一則。'));
+    S.journal.forEach((j,i)=>{
+      const e=el('div','entry');
+      e.append(el('div','tag','第 '+(i+1)+' 則'+(j.when?'・'+j.when:'')));
+      e.append(el('p','',j.what));
+      e.append(el('p','meta','地點：'+j.place));
+      e.append(el('p','mood','心情：'+j.mood));
+      log.append(e);
+    });
+    sh.append(log);
+    if(S.finished){
+      sh.append(el('h3','','寫大意時間'));
+      sh.append(el('p','','請翻著日誌，把學習單填好：'));
+      const ul=el('ul');
+      ['起因：魯賓遜為什麼出海？','經過：他在島上遇到哪些困難？是怎麼解決的？','結果：他的荒島生活變成什麼樣子？','心情變化：從哪種心情，變成哪種心情？'].forEach(s=>ul.append(el('li','',s)));
+      sh.append(ul,el('p','','最後，用兩三句話寫出這一課的大意。'));
+    }
+    sh.append(opt('關上日誌',close,'next'));
+  },close);
+}
+function showIntro(){
+  openSheet(sh=>{
+    sh.append(el('h2','','荒島上的國王'));
+    sh.append(el('p','','你是魯賓遜。跟著課文的情節，一關一關走下去。'));
+    const ul=el('ul');
+    ['點地圖，或按方向鍵，就能移動。','走到有黃色 ▼ 記號的地方，完成任務。','遇到選擇時，想想課文裡的魯賓遜是怎麼做的。','做出和課文一樣的選擇，健康和心情才會維持得好。','每完成一件事，航海日誌就會多一則，別忘了翻翻看。'].forEach(s=>ul.append(el('li','',s)));
+    sh.append(ul,opt('開始冒險 ▸',startGame,'next'));
+  });
+}
+function showPause(st){
+  openSheet(sh=>{
+    sh.append(el('h2','',st.title),el('p','',st.text));
+    sh.append(opt('看航海日誌',()=>openJournal(()=>showPause(st))));
+    sh.append(opt('繼續冒險 ▸',()=>{closeSheet();next()},'next'));
+  });
+}
+function showEnd(){
+  openSheet(sh=>{
+    sh.append(el('h2','','沙灘上的腳印……'),el('p','','荒島上的國王，遇到了新的狀況。現在請打開航海日誌，照著學習單，寫出這一課的大意。'));
+    sh.append(opt('打開航海日誌',()=>openJournal(showEnd)));
+    sh.append(opt('再玩一次',startGame,'next'));
+  });
+}
+function startGame(){
+  closeSheet();resetState();hud();progress();$('jdot').hidden=true;
+  $('cap').hidden=true;$('skip').hidden=true;$('dlg').replaceChildren();$('qp').textContent='';
+  runStep(0);
+}
+
+/* ===================== 操作 ===================== */
+const KEYS={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],w:[0,-1],s:[0,1],a:[-1,0],d:[1,0]};
+const keyOf=e=>e.key.length===1?e.key.toLowerCase():e.key;
+addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&S.modalOpen&&S.closeFn){S.closeFn();return}
+  const d=KEYS[keyOf(e)];if(!d||S.modalOpen||S.mode!=='map')return;
+  e.preventDefault();S.held={dx:d[0],dy:d[1]};
+});
+addEventListener('keyup',e=>{const d=KEYS[keyOf(e)];if(d&&S.held&&S.held.dx===d[0]&&S.held.dy===d[1])S.held=null});
+[['bu',0,-1],['bd',0,1],['bl',-1,0],['br',1,0]].forEach(([id,dx,dy])=>{
+  const b=$(id),on=e=>{e.preventDefault();if(S.mode==='map'&&!S.modalOpen){S.path=[];S.held={dx,dy}}},off=()=>{S.held=null};
+  b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off);
+  b.addEventListener('contextmenu',e=>e.preventDefault());
+});
+cv.addEventListener('pointerdown',e=>{
+  if(S.mode!=='map'||S.modalOpen)return;
+  const r=cv.getBoundingClientRect();
+  const mx=(e.clientX-r.left)/r.width*CW,my=(e.clientY-r.top)/r.height*CH;
+  S.held=null;route(Math.floor((mx+S.camPx.x)/TS),Math.floor((my+S.camPx.y)/TS));
+});
+$('jbtn').addEventListener('click',()=>openJournal());
+$('skip').addEventListener('click',()=>{if(S.scene)S.scene.t0=-1e9});
+
+buildHud();hud();requestAnimationFrame(loop);showIntro();
+</script>
+</html>
